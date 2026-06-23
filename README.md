@@ -1,13 +1,44 @@
-#### Get the Data from OpenNeuro
-Install data from OpenNeuro via datalad. The file compute.py expects files to be found in the folder data/
+Steps to reproduce results.
 
+Install dependencies:
+
+```
+pip install -r requirements.txt
+```
+
+#### 1. Get the Data from OpenNeuro
+
+Download the dataset into `data/` via datalad:
+
+```
 datalad install -d . https://github.com/OpenNeuroDatasets/ds006644.git data/ds006644
 datalad get data/ds006644/derivatives/fmriprep
+```
 
-#### Compute 
+#### 2. Compute
 
+Compute control energy and information content (all parcellations):
 
-#### Analyze
+```
+python src/compute.py
+```
 
+#### 3. Analyze
 
-#### Controls
+Run the analysis and generate figures:
+
+```
+python src/figures.py
+Rscript src/mixed_model.R
+```
+
+Psychometric data cannot be directly shared due to data use agreements, but the psychometrics analysis code is included here for completeness. The psychometric figures (S3A/S3B)
+are generated only if the data is present in `data/psychometric/`. Otherwise `figures.py` skips them and still produces all main figures.
+
+#### 4. Controls
+
+Run robustness checks:
+
+```
+python src/controls.py
+```

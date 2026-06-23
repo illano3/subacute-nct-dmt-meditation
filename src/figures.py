@@ -335,6 +335,13 @@ for norm in master:
     plt.savefig(os.path.join(OUT_DIR, f'figS2{letter}_network_ses_{timescale}.png'), dpi=200, bbox_inches='tight')
 
 
+# Figures S3A/S3B require the (non-redistributable) psychometric data. Skip them if it's absent
+# so the main results and figures still reproduce. Request the CSVs from the original authors.
+PSYCH_OK = psychometrics.data_available()
+if not PSYCH_OK:
+    print(f"Psychometric data not found in {psychometrics.PSYCH_DIR} — "
+          "skipping psychometric figures S3A/S3B. Main figures are unaffected.")
+
 # Figure S3A - Network × psychometric scale correlations
 """2×2 grid (rows = condition, cols = norm). Each panel: 9 scales × 7 networks Spearman ρ heatmap.
 Markers: ~ raw p<0.05, * FDR-BH within condition (none survive)."""
@@ -352,64 +359,65 @@ def annotate_corr(r, p_raw, p_fdr):
     return f'{r:.2f}'
 
 
-plt.figure(figsize=(14, 9))
-plt.suptitle('Network × psychometric scale Spearman correlations\n~ raw p<0.05   |   * FDR within condition',
-             fontsize=12, y=1.0)
+if PSYCH_OK:
+    plt.figure(figsize=(14, 9))
+    plt.suptitle('Network × psychometric scale Spearman correlations\n~ raw p<0.05   |   * FDR within condition',
+                 fontsize=12, y=1.0)
 
-for col, norm in enumerate(master):
-    corr = psychometrics.network_psych_correlations(200, norm)
+    for col, norm in enumerate(master):
+        corr = psychometrics.network_psych_correlations(200, norm)
 
-    for row, condition in enumerate(['placebo', 'verum']):
-        matrix = np.full((len(SCALE_ORDER), len(NETWORK_ORDER_TAU)), np.nan)
-        labels = [['' for _ in NETWORK_ORDER_TAU] for _ in SCALE_ORDER]
+        for row, condition in enumerate(['placebo', 'verum']):
+            matrix = np.full((len(SCALE_ORDER), len(NETWORK_ORDER_TAU)), np.nan)
+            labels = [['' for _ in NETWORK_ORDER_TAU] for _ in SCALE_ORDER]
+            for si, scale in enumerate(SCALE_ORDER):
+                for ni, network in enumerate(NETWORK_ORDER_TAU):
+                    cell = corr[(corr['scale'] == scale) & (corr['network_label'] == network) &
+                                (corr['condition'] == condition)]
+                    if len(cell) == 1:
+                        matrix[si, ni] = cell['r'].iloc[0]
+                        labels[si][ni] = annotate_corr(cell['r'].iloc[0], cell['p'].iloc[0], cell['p_fdr_within_cond'].iloc[0])
+
+            plt.subplot(2, 2, row * 2 + col + 1)
+            sns.heatmap(matrix, annot=labels, fmt='', cmap='RdBu_r', center=0, vmin=-0.8, vmax=0.8,
+                        xticklabels=NETWORK_ORDER_TAU, yticklabels=SCALE_ORDER,
+                        linewidths=0.6, linecolor='white', cbar_kws={'label': 'Spearman ρ', 'shrink': 0.7})
+            plt.title(f'{condition.title()} — {NORM_SHORT[norm]}', fontsize=13)
+            plt.xlabel('Network (short → long τ)' if row == 1 else '')
+            plt.ylabel('Psychometric scale' if col == 0 else '')
+
+    plt.tight_layout()
+    plt.savefig(os.path.join(OUT_DIR, 'figS3A_network_psych_heatmap.png'), dpi=200, bbox_inches='tight')
+
+
+    # Figure S3B - Whole-brain ΔCE × psychometric scale correlations
+    """1×2 grid (cols = norm). Each panel: 9 scales × 2 conditions Spearman ρ heatmap."""
+    plt.figure(figsize=(8, 6.5))
+    plt.suptitle('Whole-brain ΔCE × psychometric scale correlations\n~ raw p<0.05   |   * FDR-BH p<0.05',
+                 fontsize=12, y=1.0)
+
+    for col, norm in enumerate(master):
+        whole = psychometrics.wholebrain_psych_correlations(200, norm)
+
+        matrix = np.full((len(SCALE_ORDER), 2), np.nan)
+        labels = [['' for _ in range(2)] for _ in SCALE_ORDER]
         for si, scale in enumerate(SCALE_ORDER):
-            for ni, network in enumerate(NETWORK_ORDER_TAU):
-                cell = corr[(corr['scale'] == scale) & (corr['network_label'] == network) &
-                            (corr['condition'] == condition)]
+            for ci, condition in enumerate(['placebo', 'verum']):
+                cell = whole[(whole['scale'] == scale) & (whole['condition'] == condition)]
                 if len(cell) == 1:
-                    matrix[si, ni] = cell['r'].iloc[0]
-                    labels[si][ni] = annotate_corr(cell['r'].iloc[0], cell['p'].iloc[0], cell['p_fdr_within_cond'].iloc[0])
+                    matrix[si, ci] = cell['r'].iloc[0]
+                    labels[si][ci] = annotate_corr(cell['r'].iloc[0], cell['p'].iloc[0], cell['p_fdr'].iloc[0])
 
-        plt.subplot(2, 2, row * 2 + col + 1)
+        plt.subplot(1, 2, col + 1)
         sns.heatmap(matrix, annot=labels, fmt='', cmap='RdBu_r', center=0, vmin=-0.8, vmax=0.8,
-                    xticklabels=NETWORK_ORDER_TAU, yticklabels=SCALE_ORDER,
+                    xticklabels=['Placebo', 'Verum'], yticklabels=SCALE_ORDER,
                     linewidths=0.6, linecolor='white', cbar_kws={'label': 'Spearman ρ', 'shrink': 0.7})
-        plt.title(f'{condition.title()} — {NORM_SHORT[norm]}', fontsize=13)
-        plt.xlabel('Network (short → long τ)' if row == 1 else '')
+        plt.title(NORM_SHORT[norm], fontsize=13)
+        plt.xlabel('Condition')
         plt.ylabel('Psychometric scale' if col == 0 else '')
 
-plt.tight_layout()
-plt.savefig(os.path.join(OUT_DIR, 'figS3A_network_psych_heatmap.png'), dpi=200, bbox_inches='tight')
-
-
-# Figure S3B - Whole-brain ΔCE × psychometric scale correlations
-"""1×2 grid (cols = norm). Each panel: 9 scales × 2 conditions Spearman ρ heatmap."""
-plt.figure(figsize=(8, 6.5))
-plt.suptitle('Whole-brain ΔCE × psychometric scale correlations\n~ raw p<0.05   |   * FDR-BH p<0.05',
-             fontsize=12, y=1.0)
-
-for col, norm in enumerate(master):
-    whole = psychometrics.wholebrain_psych_correlations(200, norm)
-
-    matrix = np.full((len(SCALE_ORDER), 2), np.nan)
-    labels = [['' for _ in range(2)] for _ in SCALE_ORDER]
-    for si, scale in enumerate(SCALE_ORDER):
-        for ci, condition in enumerate(['placebo', 'verum']):
-            cell = whole[(whole['scale'] == scale) & (whole['condition'] == condition)]
-            if len(cell) == 1:
-                matrix[si, ci] = cell['r'].iloc[0]
-                labels[si][ci] = annotate_corr(cell['r'].iloc[0], cell['p'].iloc[0], cell['p_fdr'].iloc[0])
-
-    plt.subplot(1, 2, col + 1)
-    sns.heatmap(matrix, annot=labels, fmt='', cmap='RdBu_r', center=0, vmin=-0.8, vmax=0.8,
-                xticklabels=['Placebo', 'Verum'], yticklabels=SCALE_ORDER,
-                linewidths=0.6, linecolor='white', cbar_kws={'label': 'Spearman ρ', 'shrink': 0.7})
-    plt.title(NORM_SHORT[norm], fontsize=13)
-    plt.xlabel('Condition')
-    plt.ylabel('Psychometric scale' if col == 0 else '')
-
-plt.tight_layout()
-plt.savefig(os.path.join(OUT_DIR, 'figS3B_wholebrain_psych_heatmap.png'), dpi=200, bbox_inches='tight')
+    plt.tight_layout()
+    plt.savefig(os.path.join(OUT_DIR, 'figS3B_wholebrain_psych_heatmap.png'), dpi=200, bbox_inches='tight')
 
 
 # Table S4 - Sex stratified reproduction of the three main result levels

@@ -10,6 +10,20 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parents[1] if '__file__' in globals() else Path.cwd()
 PSYCH_DIR = os.path.join(BASE_DIR, 'data', 'psychometric')
 
+# CSVs required by load_scales(); not redistributable (request from the original authors).
+REQUIRED_FILES = [
+    'Deblinding_lookup.csv',
+    'preprocessed_data_meq.csv', 'preprocessed_data_EBI.csv', 'preprocessed_data_pis.csv',
+    'preprocessed_data_socss.csv', 'preprocessed_data_socso.csv', 'preprocessed_data_nada_s.csv',
+    'preprocessed_data_TMS.csv', 'preprocessed_data_FMI.csv', 'preprocessed_data_nada_t.csv',
+]
+
+
+def data_available():
+    """True only if every psychometric CSV needed for the correlations is present.
+    Lets the main analysis/figures run without the (non-redistributable) psychometric data."""
+    return all(os.path.exists(os.path.join(PSYCH_DIR, f)) for f in REQUIRED_FILES)
+
 # Nine psychometric scales (column -> short label used on the heatmap y-axis).
 # Not redistributable: request the preprocessed_data_*.csv files from the original authors.
 SCALES = {
