@@ -25,7 +25,7 @@ COND_COLORS   = {'placebo': husl_cond[0], 'verum': husl_cond[1]}
 COND_LIGHT    = {'placebo': sns.light_palette(husl_cond[0], n_colors=4)[2], 'verum': sns.light_palette(husl_cond[1], n_colors=4)[2]}
 RARITY_COLORS = {'top_10%': "#dc267f", 'middle_10%': "#ffb000", 'bottom_10%': "#648fff"}
 RARITY_LABELS  = {'top_10%': 'Top (top 10%)', 'middle_10%': 'Medium (45–55%)', 'bottom_10%': 'Bottom (bot 10%)'}
-NORM_LABELS = {'norm1': r'Longer timescale  $(\frac{A}{|λ_{max}|})$', 'norm2': r'Shorter timescale  $(\frac{A}{(|λ_{max}| + 1)}−I)$'}
+NORM_LABELS = {'norm1': r'Longer timescale', 'norm2': r'Shorter timescale'}
 NORM_SHORT = {'norm1': 'Longer timescale','norm2': 'Shorter timescale'}
 
 sns.set_style('whitegrid')
