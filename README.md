@@ -32,7 +32,7 @@ python src/figures.py
 Rscript src/mixed_model.R
 ```
 
-Psychometric data cannot be directly shared due to data use agreements, but the psychometrics analysis code is included here for completeness. The psychometric figures (S3A/S3B)
+Psychometric data cannot be directly shared due to data use agreements, but the psychometrics analysis code is included here for completeness. The psychometric figures (S4A/S4B)
 are generated only if the data is present in `data/psychometric/`. Otherwise `figures.py` skips them and still produces all main figures.
 
 #### 4. Controls

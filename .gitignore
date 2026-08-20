@@ -13,6 +13,7 @@ data/psychometric/*
 outputs/parcellation_100/
 outputs/parcellation_200/
 outputs/parcellation_400/
+outputs/*.csv
 outputs/figures/
 *.npy
 *.npz
@@ -21,3 +22,7 @@ outputs/figures/
 !data/structural/*.npy
 data/psychometric/
 docs/
+
+# exploratory, not part of paper pipeline
+explore_leading_mode.py
+*.zip

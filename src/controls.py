@@ -5,6 +5,7 @@ import scipy.stats as stats
 import analysis
 import os
 from pathlib import Path
+from collections import Counter
 
 BASE_DIR = Path(__file__).resolve().parents[1] if '__file__' in globals() else Path.cwd()
 PARTICIPANTS = os.path.join(BASE_DIR, 'data', 'ds006644', 'participants.tsv')
@@ -13,11 +14,12 @@ NORM_LABEL = {'norm1': 'Longer timescale', 'norm2': 'Shorter timescale'}
 HEADLINE_NETWORKS = {'Cont': 'CEN', 'Default': 'DMN', 'Vis': 'VN'}  # the three discussed in the paper
 
 
-#%% Table S4 - Sex-stratified reproduction of the three main result levels
+#%% Table S5 - Sex-stratified reproduction of the three main result levels
 def sex_map():
     """participant_id -> sex ('m'/'f'), sub-12 excluded."""
     participants = pd.read_csv(PARTICIPANTS, sep='\t')
     participants = participants[participants['participant_id'] != 'sub-12']
+
     return dict(zip(participants['participant_id'], participants['sex']))
 
 
@@ -79,7 +81,7 @@ def rare_state_delta_slope(top):
 
 
 def sex_stratified_table(parcellation=200):
-    """Build and print Table S4: the three main result levels (global ΔCE, network ΔCE
+    """Build and print Table S5: the three main result levels (global ΔCE, network ΔCE
     for CEN/DMN/VN, rare-state ΔSlope) reproduced within each sex, both stabilizations."""
     sexes = sex_map()
     rows = []
@@ -87,13 +89,13 @@ def sex_stratified_table(parcellation=200):
     for norm in ['norm1', 'norm2']:
         master_df = analysis.load_data(parcellation, norm)[0]
 
-        # Level 1 — global mean ΔCE (Fig. 2)
+        # Analysis 1 — global mean ΔCE (Fig. 2)
         ce_wide, _, _ = analysis.mean_ce_delta(parcellation, norm, master_df)
         global_value = ce_wide[['subject', 'condition', 'delta_ce']].rename(columns={'delta_ce': 'value'})
         global_value['sex'] = global_value['subject'].map(sexes)
         rows += make_rows('Global ΔCE', norm, '—', global_value)
 
-        # Level 2 — per-network ΔCE for the three headline networks (Fig. 3)
+        # Analysis 2 — per-network ΔCE for the three headline networks (Fig. 3)
         net_wide, _, _ = analysis.network_comparison(master_df)
         for network, label in HEADLINE_NETWORKS.items():
             network_value = net_wide[net_wide['network'] == network][['subject', 'condition', 'delta_ce']]
@@ -101,16 +103,27 @@ def sex_stratified_table(parcellation=200):
             network_value['sex'] = network_value['subject'].map(sexes)
             rows += make_rows('Network ΔCE', norm, label, network_value)
 
-        # Level 3 — rare-state CE-out/CE-in ΔSlope on top-decile states (Fig. 4 / Table 1)
+        # Analysis 3 — rare-state CE-out/CE-in ΔSlope on top-decile states (Fig. 4 / Table 1)
         _, _, top = analysis.rare_states(master_df)
         slope_value = rare_state_delta_slope(top)
         slope_value['sex'] = slope_value['subject'].map(sexes)
         rows += make_rows('Rare-state ΔSlope', norm, '—', slope_value)
 
     table = pd.DataFrame(rows)
+    f = 0
+    m = 0
+    for s in sexes.values():
+        if s == 'f':
+            f+=1
+        elif s == 'm':
+            m+=1
+    
+    print(f"F: {f} | M: {m}")
     print(table.to_string(index=False))
-    return table
+    return table, sexes
 
 
 if __name__ == '__main__':
-    sex_stratified_table()
+    table, sexes = sex_stratified_table()
+
+# %%

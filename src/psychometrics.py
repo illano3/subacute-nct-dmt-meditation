@@ -10,7 +10,7 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parents[1] if '__file__' in globals() else Path.cwd()
 PSYCH_DIR = os.path.join(BASE_DIR, 'data', 'psychometric')
 
-# CSVs required by load_scales(); not redistributable (request from the original authors).
+# CSVs required by load_scales(). Not redistributable (request from the original authors).
 REQUIRED_FILES = [
     'Deblinding_lookup.csv',
     'preprocessed_data_meq.csv', 'preprocessed_data_EBI.csv', 'preprocessed_data_pis.csv',
@@ -44,28 +44,30 @@ NET_LABEL = {'Vis': 'VN', 'SomMot': 'SMN', 'DorsAttn': 'DAN',
 
 
 #%% Scale loading
+def load_scale_by_visit(id_map, filename, visit, score_col):
+    """Load one scale column for a single visit, keyed by BIDS participant_id (sub-12 excluded)."""
+    raw = pd.read_csv(os.path.join(PSYCH_DIR, filename))
+    sub = raw[raw['Visit_Name'] == visit][['Subject_ID', score_col]].copy()
+    sub['participant_id'] = sub['Subject_ID'].map(id_map)
+    sub = sub.dropna(subset=['participant_id'])
+    sub = sub[sub['participant_id'] != 'sub-12']
+    return sub.set_index('participant_id')[score_col]
+
+
 def load_scales():
     """Load the nine psychometric scales, map DHM ids to BIDS ids, exclude sub-12.
     Returns one row per participant with the nine scale columns."""
     lookup = pd.read_csv(os.path.join(PSYCH_DIR, 'Deblinding_lookup.csv'))
     id_map = dict(zip(lookup['usubjid2'], lookup['BIDS_ID']))   # DHM-XX -> sub-XX
 
-    def by_visit(filename, visit, score_col):
-        raw = pd.read_csv(os.path.join(PSYCH_DIR, filename))
-        sub = raw[raw['Visit_Name'] == visit][['Subject_ID', score_col]].copy()
-        sub['participant_id'] = sub['Subject_ID'].map(id_map)
-        sub = sub.dropna(subset=['participant_id'])
-        sub = sub[sub['participant_id'] != 'sub-12']
-        return sub.set_index('participant_id')[score_col]
+    # Acute scales (Day 2, retreat session) 
+    meq   = load_scale_by_visit(id_map, 'preprocessed_data_meq.csv', 'Day 2 - T+360', 'Total_Perc')
+    ebi   = load_scale_by_visit(id_map, 'preprocessed_data_EBI.csv', 'Day 2 - T+240', 'mean_EBI')
+    pis   = load_scale_by_visit(id_map, 'preprocessed_data_pis.csv', 'Day 2 - T+240', 'mean_PIS6')
+    socss = load_scale_by_visit(id_map, 'preprocessed_data_socss.csv', 'Day 2 - T+240', 'Total')
+    socso = load_scale_by_visit(id_map, 'preprocessed_data_socso.csv', 'Day 2 - T+240', 'Total')
 
-    # Acute scales (Day 2, retreat session)
-    meq   = by_visit('preprocessed_data_meq.csv', 'Day 2 - T+360', 'Total_Perc')
-    ebi   = by_visit('preprocessed_data_EBI.csv', 'Day 2 - T+240', 'mean_EBI')
-    pis   = by_visit('preprocessed_data_pis.csv', 'Day 2 - T+240', 'mean_PIS6')
-    socss = by_visit('preprocessed_data_socss.csv', 'Day 2 - T+240', 'Total')
-    socso = by_visit('preprocessed_data_socso.csv', 'Day 2 - T+240', 'Total')
-
-    # NADA-S: sum of 3 state VAS items (Day 2)
+    # NADA-S: sum of 3 state items (Day 2)
     nada_s_raw = pd.read_csv(os.path.join(PSYCH_DIR, 'preprocessed_data_nada_s.csv'))
     nada_s_raw = nada_s_raw[nada_s_raw['Visit_Name'] == 'Day 2 - T+360'].copy()
     nada_s_raw['NADA_S'] = nada_s_raw[['nada_sta01', 'nada_sta02', 'nada_sta03']].sum(axis=1)
@@ -108,7 +110,7 @@ def load_scales():
     return scales.reset_index()
 
 
-#%% Network-level correlations (feeds figure S4A)
+#%% Network-level correlations (Figure S4A)
 def network_psych_correlations(parcellation, norm):
     """Spearman ρ between per-network ΔCE and each scale, per condition.
     FDR-BH within condition (9 scales × 7 networks = 63 tests per condition)."""
@@ -139,7 +141,7 @@ def network_psych_correlations(parcellation, norm):
     return corr
 
 
-#%% Whole-brain correlations (feeds figure S4B)
+#%% Whole-brain correlations (Figure S4B)
 def wholebrain_psych_correlations(parcellation, norm):
     """Spearman ρ between whole-brain ΔCE and each scale, per condition.
     FDR-BH across all 9 scales × 2 conditions = 18 tests."""

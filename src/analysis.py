@@ -107,12 +107,17 @@ def mean_ce_delta(parcellation, norm, df):
         w, p_w = stats.wilcoxon(d)
         wilcoxon_rows.append({'condition': cond, 'n': len(d), 'w_stat': w, 'w_p': p_w, 'cohen_d': d.mean() / d.std()})
     within = pd.DataFrame(wilcoxon_rows)
+    within['w_p_fdr'] = multipletests(within['w_p'], method='fdr_bh')[1]   # BH over the 2 within-group tests
 
     # between-group: placebo vs verum delta (two-sided MWU)
     placebo = ce_wide[ce_wide['condition'] == 'placebo']['delta_ce']
     verum   = ce_wide[ce_wide['condition'] == 'verum']['delta_ce']
     u, p_btw = stats.mannwhitneyu(placebo, verum, alternative='two-sided')
-    between = {'U': u, 'p': p_btw, 'diff': verum.mean() - placebo.mean()}
+    n1, n2 = len(placebo), len(verum)
+    pooled_sd = np.sqrt(((n1 - 1) * placebo.std(ddof=1) ** 2 + (n2 - 1) * verum.std(ddof=1) ** 2) / (n1 + n2 - 2))
+    # cohen_d uses a placebo - verum convention to match reported values (parc 200: norm1 +0.03, norm2 -0.19)
+    between = {'U': u, 'p': p_btw, 'diff': verum.mean() - placebo.mean(),
+               'cohen_d': (placebo.mean() - verum.mean()) / pooled_sd}
 
     return ce_wide, within, between
 
