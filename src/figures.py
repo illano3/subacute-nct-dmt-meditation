@@ -17,13 +17,10 @@ os.makedirs(OUT_DIR, exist_ok=True)
 master = {'norm1' : analysis.load_data(200, 'norm1')[0],
              'norm2' : analysis.load_data(200, 'norm2')[0]}
 
-husl_cond   = sns.color_palette('husl', 2)
-husl_rarity = sns.color_palette('husl', 3)
-husl_norms  = sns.color_palette('husl', 6)   # [1] and [4] for norm1 / norm2 in slopegraph
 
-COND_COLORS   = {'placebo': husl_cond[0], 'verum': husl_cond[1]}
-COND_LIGHT    = {'placebo': sns.light_palette(husl_cond[0], n_colors=4)[2], 'verum': sns.light_palette(husl_cond[1], n_colors=4)[2]}
-RARITY_COLORS = {'top_10%': "#dc267f", 'middle_10%': "#ffb000", 'bottom_10%': "#648fff"}
+COND_COLORS   = {'placebo': "#D65C7E", 'verum': "#6489FF"}
+COND_LIGHT  = {c: sns.light_palette(h, n_colors=4)[2] for c, h in COND_COLORS.items()}
+RARITY_COLORS = {'bottom_10%': "#9ebcda", 'middle_10%': "#8c96c6", 'top_10%': "#88419d"}
 RARITY_LABELS  = {'top_10%': 'Top (top 10%)', 'middle_10%': 'Medium (45–55%)', 'bottom_10%': 'Bottom (bot 10%)'}
 NORM_LABELS = {'norm1': r'Longer timescale', 'norm2': r'Shorter timescale'}
 NORM_SHORT = {'norm1': 'Longer timescale','norm2': 'Shorter timescale'}
@@ -50,7 +47,7 @@ def panel_label(ax, letter, fontsize=14, x=0.0, y=1.04):
 
 #%% Figure 2 - Mean CE Trajectories + Δ boxplots
 """2×2: top row = pre -> post trajectories (A, B), bottom row = delta CE boxplots (C, D). One column per norm."""
-plt.figure(figsize=(7, 6))
+plt.figure(figsize=(7, 7))
 plt.suptitle('Changes in Mean Control Energy', fontsize=14, y=1.01)
 
 for i, norm in enumerate(master):
@@ -72,7 +69,7 @@ for i, norm in enumerate(master):
                      capsize=4, label=condition.title(), zorder=3)
     plt.xticks([0, 1], ['Pre (ses1)', 'Post (ses2)'])
     plt.ylabel('Mean CE per node' if i == 0 else '')
-    plt.title(f'{NORM_LABELS[norm]}\nTrajectories', fontsize=13)
+    plt.title(f'{NORM_LABELS[norm]}\n\nTrajectories', fontsize=13)
     plt.grid(False)
     plt.legend(loc='upper right', fontsize=10)
     panel_label(plt.gca(), 'AB'[i], x=-0.2, y=1.2)
@@ -92,7 +89,7 @@ for i, norm in enumerate(master):
                   alpha=0.55, size=5, legend=False)
     
     plt.axhline(0, ls='--', color='gray', alpha=0.5)
-    plt.title(f'Δ Mean CE (ses2 − ses1)', fontsize=12)
+    plt.title(f'Δ Mean CE \n(ses2 − ses1)', fontsize=12)
     plt.ylabel('Δ Mean CE per node' if i == 0 else '')
     plt.xlabel('')
     plt.grid(False)
@@ -114,7 +111,7 @@ for i, norm in enumerate(master):
     y0, y1 = plt.ylim()
     plt.ylim(y0, y1 + 0.12 * (y1 - y0))
 
-plt.tight_layout(h_pad=2.5)
+plt.tight_layout()
 plt.savefig(os.path.join(OUT_DIR, 'fig2_global_ce.png'), dpi=200, bbox_inches='tight')
 
 
@@ -170,7 +167,7 @@ for i, norm in enumerate(master):
     plt.xlabel('')
     plt.xticks(range(len(TAU_ORDER)), [NET_ABBREV[network] for network in TAU_ORDER])
     handles, labels = plt.gca().get_legend_handles_labels()
-    plt.legend(handles[:2], [label.title() for label in labels[:2]], title='Condition', loc='upper center', fontsize=10, ncols=2)
+    plt.legend(handles[:2], [label.title() for label in labels[:2]], title='Condition', loc='upper right', fontsize=10, ncols=2)
     plt.grid(False)
     panel_label(plt.gca(), 'AB'[i])
 
@@ -241,8 +238,8 @@ plt.savefig(os.path.join(OUT_DIR, 'fig4_ic_slopes.png'), dpi=200, bbox_inches='t
 # ----- SUPPLEMENTARY ------
 #%% Figure S1 - Violin plots
 """2×2 per-subject CE violins: rows=condition, cols=norm. Shows no systematic pre→post trend."""
-plt.figure(figsize=(16, 9))
-plt.suptitle('Per-Subject Control Energy Distributions — Pre vs. Post Retreat', fontsize=14, y=1.01)
+plt.figure(figsize=(16, 8))
+plt.suptitle('Per-Subject Control Energy Distributions — Pre vs. Post Retreat', fontsize=16, y=1.01)
 
 for i, norm in enumerate(NORM_LABELS.keys()):
     # per-subject KS test on the same pre/post CE distributions the violins show
@@ -269,9 +266,9 @@ for i, norm in enumerate(NORM_LABELS.keys()):
                        inner='quartile',
                        palette={'ses1': COND_LIGHT[cond],
                                 'ses2': COND_COLORS[cond]})
-        plt.title(f'{NORM_LABELS[norm]} \n {cond.title()}', fontsize=14)
-        plt.xlabel('Participant')
-        plt.ylabel('Mean CE per node per transition' if i == 0 else '')
+        plt.title(f'{NORM_LABELS[norm]} \n {cond.title()}', fontsize=16)
+        plt.xlabel('Participant', fontsize=14)
+        plt.ylabel('Mean CE per node per transition' if i == 0 else '', fontsize=14)
         plt.ylim((0, 4) if norm == 'norm1' else (0, 6))
         plt.grid(False)
         h, _ = plt.gca().get_legend_handles_labels()
