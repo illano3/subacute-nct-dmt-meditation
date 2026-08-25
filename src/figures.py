@@ -176,16 +176,17 @@ plt.savefig(os.path.join(OUT_DIR, 'fig3_network_ce.png'), dpi=200, bbox_inches='
 
 
 #%% Figure 4 - IC-state slopes
-"""2×4: CE out vs CE in per node (averaged across subjects), by IC rarity tier.
-Rows = norm, columns = placebo pre/post, verum pre/post. Dashed line = identity."""
+"""2×4: Total CE (CE out + CE in) vs Relative Difference (CE out - CE in) / (CE out + CE in) in per node (averaged across subjects), 
+by IC rarity tier. Rows = norm, columns = placebo pre/post, verum pre/post. Dashed line = identity."""
 
 RARITY_ORDER = ['top_10%', 'middle_10%', 'bottom_10%']
 SES_LABEL    = {'ses1': 'Pre', 'ses2': 'Post'}
 R2_Y         = {'top_10%': 0.30, 'middle_10%': 0.20, 'bottom_10%': 0.10}
 PANEL_COMBOS = [('placebo', 'ses1'), ('placebo', 'ses2'), ('verum', 'ses1'), ('verum', 'ses2')]
 
-plt.figure(figsize=(11, 5.5))
-plt.suptitle('IC-State Energy Landscape (CE out ~ CE in by rarity tier)', fontsize=14, y=1.0)
+fig, axes = plt.subplots(2, 4, figsize=(11.5, 6), sharex='row', sharey=True)
+
+plt.suptitle('IC-State Energy Landscape (total energy vs. entry/exit balance by rarity tier)', fontsize=14, y=1.035)
 
 for i, norm in enumerate(master):
     bottom, med, top = analysis.rare_states(master[norm])
@@ -197,31 +198,32 @@ for i, norm in enumerate(master):
     # one point per node: mean CE in / CE out across subjects
     node_means = (states.groupby(['condition', 'session', 'rarity', 'network_list', 'node_name_list'])
                         [['ce_nodes_in', 'ce_nodes_out']].mean().reset_index())
+    node_means['total'] = node_means['ce_nodes_in'] + node_means['ce_nodes_out']
+    node_means['rel_diff'] = (node_means['ce_nodes_out'] - node_means['ce_nodes_in']) / (node_means['ce_nodes_out'] + node_means['ce_nodes_in'])
 
-    limit = 1.5 if norm == 'norm1' else 3.0
 
     for j, (condition, session) in enumerate(PANEL_COMBOS):
-        plt.subplot(2, 4, i * 4 + j + 1)
+        ax = axes[i, j]
+        plt.sca(ax)
         panel = node_means[(node_means['condition'] == condition) & (node_means['session'] == session)]
 
         for rarity in RARITY_ORDER:
             tier = panel[panel['rarity'] == rarity]
             color = RARITY_COLORS[rarity]
-            plt.scatter(tier['ce_nodes_in'], tier['ce_nodes_out'], color=color, alpha=0.4, s=4,
-                        label=RARITY_LABELS[rarity])
+            plt.scatter(tier['total'], tier['rel_diff'], color=color, alpha=0.4, s=4, label=RARITY_LABELS[rarity])
+            plt.scatter(tier['total'].mean(), tier['rel_diff'].mean(), color=color, s=70, marker='D', edgecolors='white', linewidths=1.3,)
 
-            slope, intercept, r, p_value, se = stats.linregress(tier['ce_nodes_in'], tier['ce_nodes_out'])
-            x_line = np.linspace(tier['ce_nodes_in'].min(), tier['ce_nodes_in'].max(), 60)
-            plt.plot(x_line, slope * x_line + intercept, color=color, lw=1.5)
-            plt.text(0.97, R2_Y[rarity], f'R²={r**2:.2f}', transform=plt.gca().transAxes,
-                     color=color, fontsize=9, ha='right', va='center', fontweight='bold')
+        plt.axhline(0, color='lightgray', lw=1, ls='--')
 
-        plt.plot([0, limit], [0, limit], '--', color='lightgray', lw=1, zorder=0)
-        plt.xlim(0, limit)
-        plt.ylim(0, limit)
-        plt.title(f'{NORM_SHORT[norm]}\n{condition.title()} ({SES_LABEL[session]})', fontsize=11)
-        plt.xlabel('CE in (node mean)', fontsize=12)
-        plt.ylabel('CE out (node mean)' if j == 0 else '', fontsize=12)
+        # corner annotations in axes coords, so they track the panel regardless of xlim/ylim
+        ax.text(0.97, 0.96, 'sink', transform=ax.transAxes, ha='right', va='top', fontsize=11, color='gray')
+        ax.text(0.97, 0.04, 'hill', transform=ax.transAxes, ha='right', va='bottom', fontsize=11, color='gray')
+
+        plt.title(f'{SES_LABEL[session]}', fontsize=12)
+        plt.xlabel('Total CE', fontsize=12)
+        plt.xlim(0, 3 if i==0 else 5)
+        plt.ylabel("Relative Difference" if j == 0 else '', fontsize=11)
+        plt.ylim(-0.3, 0.3)
         plt.grid(False)
         panel_label(plt.gca(), 'ABCDEFGH'[i * 4 + j], y=1.10)
         if i == 0 and j == 0:
@@ -230,9 +232,23 @@ for i, norm in enumerate(master):
             for lh in legend_handles:
                 lh.set_alpha(1.0)
 
-plt.tight_layout(rect=[0, 0, 1, 0.92])   # leave room at the top for the shared legend
-plt.gcf().legend(legend_handles, legend_labels, title='IC rarity', loc='upper center', handletextpad=0.4, handlelength=0.5,
-                 bbox_to_anchor=(0.5, 0.965), ncol=len(legend_labels), frameon=True, fontsize=10, markerscale=4)
+# Norm named once per row and condition once per column-pair
+plt.tight_layout(rect=[0.018, 0, 1, 0.885])
+
+for i, norm in enumerate(master):
+    box = axes[i, 0].get_position()
+    fig.text(0.010, (box.y0 + box.y1) / 2, NORM_SHORT[norm],
+             rotation=90, va='center', ha='left', fontsize=13, fontweight='bold')
+
+for k, condition in enumerate(['Placebo', 'Verum']):
+    left, right = axes[0, 2 * k].get_position(), axes[0, 2 * k + 1].get_position()
+    fig.text((left.x0 + right.x1) / 2, right.y1 + 0.057, condition,
+             ha='center', va='bottom', fontsize=13, fontweight='bold')
+
+fig.legend(legend_handles[::-1], legend_labels[::-1], title='IC rarity', loc='upper center',
+           bbox_to_anchor=(0.5, 0.965), ncol=len(legend_labels), frameon=True,
+           markerscale=5, fontsize=11, title_fontsize=12,
+           handletextpad=1.0, handlelength=1.0, borderpad=0.8, columnspacing=2.2)
 plt.savefig(os.path.join(OUT_DIR, 'fig4_ic_slopes.png'), dpi=200, bbox_inches='tight')
 
 # ----- SUPPLEMENTARY ------
