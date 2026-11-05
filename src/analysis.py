@@ -11,6 +11,7 @@ import pingouin as pg
 import statsmodels.formula.api as smf
 from pathlib import Path
 
+
 BASE_DIR = Path(__file__).resolve().parents[1] if '__file__' in globals() else Path.cwd()
 
 # Data Loading
@@ -37,7 +38,7 @@ def load_data(parcellation, norm):
             ic = np.load(os.path.join(ic_dir, f'ic_{sub}_ses-{ses}_parcellation{parcellation}.npy'))
             ic_state = np.nansum(ic, axis=1)
 
-            mean_ce = float(np.mean(scalar_ce)) / parcellation # Per node mean CE divided by parcellation.
+            mean_ce = float(np.mean(scalar_ce)) / parcellation # Mean of scalar minimum energy per transitions divided by parcellation.
 
             sub_row = sub_data.to_dict()
             sub_row.update({
@@ -81,6 +82,9 @@ def KS_tests_ce_dist(parcellation, norm, df):
 
     print("KS test: Session 1 vs Session 2 CE distribution per subject")
     print(f"  Total subjects tested : {n_total}")
+    print(f"  Transitions per test  : n1=n2={len(df.iloc[0]['ce_scalar'])}")
+    print(f"  D range (all subjects): {ks_df['ks_stat'].min():.3f}–{ks_df['ks_stat'].max():.3f} "
+          f"(median {ks_df['ks_stat'].median():.3f})")
     print(f"  Significant (p<0.05, uncorrected) : {n_sig_raw} / {n_total} ({100*n_sig_raw/n_total:.1f}%)")
     print(f"  Significant (FDR-corrected q<0.05): {n_sig_fdr} / {n_total} ({100*n_sig_fdr/n_total:.1f}%)")
 
@@ -117,7 +121,7 @@ def mean_ce_delta(parcellation, norm, df):
     pooled_sd = np.sqrt(((n1 - 1) * placebo.std(ddof=1) ** 2 + (n2 - 1) * verum.std(ddof=1) ** 2) / (n1 + n2 - 2))
     # cohen_d uses a placebo - verum convention to match reported values (parc 200: norm1 +0.03, norm2 -0.19)
     between = {'U': u, 'p': p_btw, 'diff': verum.mean() - placebo.mean(),
-               'cohen_d': (placebo.mean() - verum.mean()) / pooled_sd}
+               'cohen_d': (placebo.mean() - verum.mean()) / pooled_sd, 'n1': n1, 'n2': n2}
 
     return ce_wide, within, between
 
@@ -141,20 +145,27 @@ def network_comparison(df):
         for cond in ['placebo', 'verum']:
             sub = net_wide[(net_wide['network'] == network) & (net_wide['condition'] == cond)]
             w, p = stats.wilcoxon(sub['ses1'].astype(float), sub['ses2'].astype(float))
-            wilcoxon_rows.append({'network': network, 'condition': cond, 'w_stat': w, 'w_p': p, 'mean_delta': sub['delta_ce'].mean()})
-    
+            delta = sub['delta_ce'].dropna()
+            wilcoxon_rows.append({'network': network, 'condition': cond, 'w_stat': w, 'w_p': p,
+                                   'n': len(sub), 'mean_delta': delta.mean(), 'd_z': delta.mean() / delta.std()})
+
     wilcoxon = pd.DataFrame(wilcoxon_rows)
     wilcoxon['FDR'] = multipletests(wilcoxon['w_p'], method='fdr_bh')[1]
 
+
     mannwhitney_rows = []
     for net in long['network'].unique():
-        pd_d = net_wide[(net_wide['network'] == net) & (net_wide['condition'] == 'placebo')]['delta_ce']
-        vd_d = net_wide[(net_wide['network'] == net) & (net_wide['condition'] == 'verum')]['delta_ce']
+        pd_d = net_wide[(net_wide['network'] == net) & (net_wide['condition'] == 'placebo')]['delta_ce'].dropna()
+        vd_d = net_wide[(net_wide['network'] == net) & (net_wide['condition'] == 'verum')]['delta_ce'].dropna()
         u, p = stats.mannwhitneyu(pd_d, vd_d, alternative='two-sided')
-        mannwhitney_rows.append({'network': net, 'U': u, 'p_raw': p, 'diff': vd_d.mean() - pd_d.mean()})
-    
+        n1, n2 = len(pd_d), len(vd_d)
+        pooled_sd = np.sqrt(((n1 - 1) * pd_d.std(ddof=1) ** 2 + (n2 - 1) * vd_d.std(ddof=1) ** 2) / (n1 + n2 - 2))
+        mannwhitney_rows.append({'network': net, 'U': u, 'p_raw': p, 'diff': vd_d.mean() - pd_d.mean(),
+                                  'n1': n1, 'n2': n2, 'cohen_d': (pd_d.mean() - vd_d.mean()) / pooled_sd})
+
     mannwhitney = pd.DataFrame(mannwhitney_rows)
     mannwhitney['FDR'] = multipletests(mannwhitney['p_raw'], method='fdr_bh')[1]
+
 
     return net_wide, wilcoxon, mannwhitney
 

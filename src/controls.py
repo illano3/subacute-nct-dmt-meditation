@@ -10,7 +10,7 @@ from collections import Counter
 BASE_DIR = Path(__file__).resolve().parents[1] if '__file__' in globals() else Path.cwd()
 PARTICIPANTS = os.path.join(BASE_DIR, 'data', 'ds006644', 'participants.tsv')
 
-NORM_LABEL = {'norm1': 'Longer timescale', 'norm2': 'Shorter timescale'}
+NORM_LABEL = {'norm1': 'Long timescale', 'norm2': 'Short timescale'}
 HEADLINE_NETWORKS = {'Cont': 'CEN', 'Default': 'DMN', 'Vis': 'VN'}  # the three discussed in the paper
 
 

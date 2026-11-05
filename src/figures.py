@@ -22,8 +22,8 @@ COND_COLORS   = {'placebo': "#D65C7E", 'verum': "#6489FF"}
 COND_LIGHT  = {c: sns.light_palette(h, n_colors=4)[2] for c, h in COND_COLORS.items()}
 RARITY_COLORS = {'bottom_10%': "#9ebcda", 'middle_10%': "#8c96c6", 'top_10%': "#88419d"}
 RARITY_LABELS  = {'top_10%': 'Top (top 10%)', 'middle_10%': 'Medium (45–55%)', 'bottom_10%': 'Bottom (bot 10%)'}
-NORM_LABELS = {'norm1': r'Longer timescale', 'norm2': r'Shorter timescale'}
-NORM_SHORT = {'norm1': 'Longer timescale','norm2': 'Shorter timescale'}
+NORM_LABELS = {'norm1': r'Long timescale', 'norm2': r'Short timescale'}
+NORM_SHORT = {'norm1': 'Long timescale','norm2': 'Short timescale'}
 
 sns.set_style('whitegrid')
 plt.rcParams.update({
@@ -97,11 +97,12 @@ for i, norm in enumerate(master):
 
     # star above boxes with FDR-BH-corrected within-group Wilcoxon p < 0.05. stats printed to console
     print(f"\n{NORM_LABELS[norm]}")
-    print(f"MWU between-group p={between['p']:.3f}, d={between['cohen_d']:.2f}")
-    print(f"{'condition':<10}{'w_p':>8}{'w_p_fdr':>10}{'cohen_d':>10}  sig")
+    print(f"MWU between-group U={between['U']:.1f}, p={between['p']:.3f}, d={between['cohen_d']:.2f}")
+    
+    print(f"{'condition':<10}{'n':>4}{'W':>9}{'w_p':>8}{'w_p_fdr':>10}{'cohen_d':>10}  sig")
     for x_pos, condition in enumerate(['placebo', 'verum']):
-        w_p, w_fdr, cohen_d = within.loc[condition, ['w_p', 'w_p_fdr', 'cohen_d']]
-        print(f"{condition:<10}{w_p:>8.3f}{w_fdr:>10.3f}{cohen_d:>10.2f}  {'*' if w_fdr < 0.05 else '-'}")
+        n, w_stat, w_p, w_fdr, cohen_d = within.loc[condition, ['n', 'w_stat', 'w_p', 'w_p_fdr', 'cohen_d']]
+        print(f"{condition:<10}{int(n):>4}{w_stat:>9.1f}{w_p:>8.3f}{w_fdr:>10.3f}{cohen_d:>10.2f}  {'*' if w_fdr < 0.05 else '-'}")
         if w_fdr < 0.05:
             box_max = ce_wide[ce_wide['condition'] == condition]['delta_ce'].max() #+ 0.02 #for violin plot
             plt.text(x_pos, box_max, '*', ha='center', va='bottom',
@@ -139,7 +140,7 @@ for i, norm in enumerate(master):
 
     # significance marker above each box; Cohen's d_z + stats printed to console
     print(f"\n=== Figure 3 Network CE — {NORM_LABELS[norm]} ===")
-    print(f"{'network':<8}{'condition':<10}{'d_z':>8}{'w_p':>10}{'FDR':>10}  sig")
+    print(f"{'network':<8}{'condition':<10}{'d_z':>8}{'W':>9}{'w_p':>10}{'FDR':>10}  sig")
     for x_pos, network in enumerate(TAU_ORDER):
         for condition, offset in [('placebo', -0.15), ('verum', 0.15)]:
             cell = net_wide[(net_wide['network'] == network) & (net_wide['condition'] == condition)]
@@ -154,12 +155,21 @@ for i, norm in enumerate(master):
             else:
                 marker, color = '', 'grey'
 
-            print(f"{NET_ABBREV[network]:<8}{condition:<10}{d_z:>+8.2f}"
+            print(f"{NET_ABBREV[network]:<8}{condition:<10}{d_z:>+8.2f}{row['w_stat']:>9.1f}"
                   f"{row['w_p']:>10.4f}{row['FDR']:>10.4f}  {marker or '-'}")
+            
 
             if marker:
                 plt.text(x_pos + offset, deltas.max(), marker,
                          ha='center', va='bottom', fontsize=14, color=color, fontweight='bold')
+
+    # between-group (placebo vs verum) network Δ comparison; stats printed to console
+    print(f"\n--- Figure 3 Network CE (between-group MWU) — {NORM_LABELS[norm]} ---")
+    print(f"{'network':<8}{'U':>9}{'p_raw':>10}{'FDR':>10}  sig")
+    for network in TAU_ORDER:
+        row = mannwhitney[mannwhitney['network'] == network].iloc[0]
+        sig = '*' if row['FDR'] < 0.05 else ('~' if row['p_raw'] < 0.05 else '-')
+        print(f"{NET_ABBREV[network]:<8}{row['U']:>9.1f}{row['p_raw']:>10.4f}{row['FDR']:>10.4f}  {sig}")
 
     plt.ylim(-0.3, 0.36)
     plt.title(NORM_LABELS[norm], fontsize=13)

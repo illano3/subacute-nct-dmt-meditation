@@ -91,9 +91,9 @@ def control_energy(ts_clean, horizon, c, norm, sc_matrix, subject, session):
     T, N = ts_clean.shape # T = time points, N = parcels
     B = np.eye(N) # Control input matrix: identity = control at all nodes
 
-    if norm == 'norm1': # longer timescale
+    if norm == 'norm1': # long timescale
         A = sc_matrix / np.max(np.abs(np.linalg.eigvals(sc_matrix)))
-    elif norm == 'norm2': # shorter timescale
+    elif norm == 'norm2': # short timescale
         A = matrix_normalization(sc_matrix, c=c, system='continuous')
 
     E_nodes = []
