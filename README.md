@@ -1,4 +1,7 @@
-Steps to reproduce results.
+Steps to reproduce results from "Exploring subacute effects of a DMT and harmine meditation retreat on the brain's control energy landscape"
+
+(v1.0.0)
+Last edited Nov 5 2026
 
 Install dependencies:
 
@@ -32,12 +35,11 @@ python src/figures.py
 Rscript src/mixed_model.R
 ```
 
-Psychometric data cannot be directly shared due to data use agreements, but the psychometrics analysis code is included here for completeness. The psychometric figures (S4A/S4B)
-are generated only if the data is present in `data/psychometric/`. Otherwise `figures.py` skips them and still produces all main figures.
+Psychometric data cannot be directly shared due to data use agreements, but the psychometrics analysis code is included here for completeness. The psychometric figures (S4A/S4B) are generated only if the data is present in `data/psychometric/`. Otherwise `figures.py` skips them and still produces all main figures.
 
 #### 4. Controls
 
-Run robustness checks:
+Run:
 
 ```
 python src/controls.py
