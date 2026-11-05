@@ -12,10 +12,21 @@ pip install -r requirements.txt
 ```
 #### Get Structural Connectivity Matrices
 The structural connectivity matrices used come from the ENIGMA toolbox which you can access here: <https://github.com/MICA-MNI/ENIGMA?tab=readme-ov-file>
+
 Navigate to: `enigmatoolbox/datasets/matrices/hcp_connectivity`
 
 The code assumes this data is located in `data/structural`
-You will need the files titled `strucMatrix_ctx_Schaefer100.npy`, `strucMatrix_ctx_Schaefer200.npy` and `strucMatrix_ctx_Schaefer400.npy` which contain the structural connectivity data. And the corresponding label files: `strucLabels_ctx_Schaefer100.npy`, `strucLabels_ctx_Schaefer200.npy` and `strucLabels_ctx_Schaefer400.npy`
+
+You will need the structural connectivity data:
+- `strucMatrix_ctx_Schaefer100.npy`
+- `strucMatrix_ctx_Schaefer200.npy`
+- `strucMatrix_ctx_Schaefer400.npy`
+
+And the corresponding label files:
+
+- `strucLabels_ctx_Schaefer100.npy`
+- `strucLabels_ctx_Schaefer200.npy`
+- `strucLabels_ctx_Schaefer400.npy`
 
 ### 1. Get the Data from OpenNeuro
 
