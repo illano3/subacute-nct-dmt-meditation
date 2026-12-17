@@ -17,7 +17,7 @@ outputs/figures/
 *.npz
 *.pkl
 *.parquet
-!data/structural/*.npy
+data/structural/
 data/psychometric/
 docs/
 
