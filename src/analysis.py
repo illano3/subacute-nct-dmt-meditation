@@ -235,3 +235,9 @@ def mixed_effects_model(norm, df):
 
     return model, slopes, pvals, exploded
 
+# Export the mixed-model input CSVs used by mixed_model.R
+if __name__ == '__main__':
+    for norm in ['norm1', 'norm2']:
+        df = load_data(200, norm)[0]
+        _, _, top = rare_states(df)
+        mixed_effects_model(norm, top)
