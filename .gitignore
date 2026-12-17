@@ -20,5 +20,6 @@ outputs/figures/
 data/structural/
 data/psychometric/
 docs/
+done_log/
 
 *.zip
