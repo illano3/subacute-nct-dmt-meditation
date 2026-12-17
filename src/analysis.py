@@ -8,7 +8,6 @@ from statsmodels.stats.multitest import multipletests
 from nilearn.datasets import fetch_atlas_schaefer_2018
 import scipy.stats as stats
 import pingouin as pg
-import statsmodels.formula.api as smf
 from pathlib import Path
 
 
@@ -213,31 +212,19 @@ def rare_states(df):
 
     return pd.DataFrame(bottom), pd.DataFrame(med), pd.DataFrame(top)
 
-def mixed_effects_model(norm, df):
-    """Mixed LME: ce_nodes_out ~ ce_nodes_in × condition × session (rare states only)."""
+# Node-level rare-state input for the mixed model in mixed_model.R
+def export_lme4_input(norm, df):
+    """Explode rare states (top 10%) to node level and save the input CSV for mixed_model.R:
+    ce_nodes_out ~ ce_nodes_in × condition × session + (1 | participant_id)."""
     exploded = df.explode(['ce_nodes_in', 'ce_nodes_out', 'network_list', 'node_name_list'])
     exploded['ce_nodes_in']  = pd.to_numeric(exploded['ce_nodes_in'])
     exploded['ce_nodes_out'] = pd.to_numeric(exploded['ce_nodes_out'])
-
-    model = smf.mixedlm('ce_nodes_out ~ ce_nodes_in * C(condition) * C(session)', data=exploded, groups=exploded['participant_id'],).fit(reml=True)
-
-    # Create a .csv file for the R analysis
     exploded[['participant_id', 'condition', 'session', 'ce_nodes_in', 'ce_nodes_out']].to_csv(os.path.join(BASE_DIR, 'outputs', f'lme4_input_{norm}_top10.csv'), index=False)
-
-    p = model.params
-    
-    slopes = {'placebo_ses1': p['ce_nodes_in'],
-        'placebo_ses2': p['ce_nodes_in'] + p.get('ce_nodes_in:C(session)[T.ses2]', 0),
-        'verum_ses1':   p['ce_nodes_in'] + p.get('ce_nodes_in:C(condition)[T.verum]', 0),
-        'verum_ses2': (p['ce_nodes_in'] + p.get('ce_nodes_in:C(session)[T.ses2]', 0) + p.get('ce_nodes_in:C(condition)[T.verum]', 0) + p.get('ce_nodes_in:C(condition)[T.verum]:C(session)[T.ses2]', 0))}
-    
-    pvals = {k: model.pvalues.get(k, np.nan) for k in ['ce_nodes_in:C(session)[T.ses2]', 'ce_nodes_in:C(condition)[T.verum]', 'ce_nodes_in:C(condition)[T.verum]:C(session)[T.ses2]']}
-
-    return model, slopes, pvals, exploded
+    return exploded
 
 # Export the mixed-model input CSVs used by mixed_model.R
 if __name__ == '__main__':
     for norm in ['norm1', 'norm2']:
         df = load_data(200, norm)[0]
         _, _, top = rare_states(df)
-        mixed_effects_model(norm, top)
+        export_lme4_input(norm, top)
